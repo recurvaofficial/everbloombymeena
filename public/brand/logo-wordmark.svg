@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" fill="none">
+  <rect width="420" height="220" rx="24" fill="#E7D7F1"/>
+  <!-- Hand-drawn doodle bouquet -->
+  <g stroke="#6C059E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="192" cy="24" r="2"/>
+    <circle cx="208" cy="18" r="1.8"/>
+    <circle cx="222" cy="22" r="2"/>
+    <path d="M180 54 C172 47, 170 40, 178 40 C185 40, 188 48, 184 54 Z" fill="#D5B8E4"/>
+    <path d="M236 48 C242 40, 249 40, 248 48 C247 54, 239 56, 234 52 Z" fill="#D5B8E4"/>
+    <path d="M196 32 C201 28, 207 32, 205 38 C211 40, 209 47, 203 47 C201 53, 193 52, 192 46 C186 46, 185 39, 191 37 C189 31, 193 29, 196 32 Z" fill="#D5B8E4"/>
+    <path d="M216 30 C221 26, 227 31, 225 37 C231 39, 229 46, 223 46 C221 52, 213 51, 212 45 C206 45, 205 38, 211 36 C209 30, 213 28, 216 30 Z" fill="#D5B8E4"/>
+    <path d="M206 48 C211 44, 218 49, 215 55 C221 58, 218 65, 212 65 C210 70, 202 69, 201 63 C195 63, 194 56, 200 54 C199 48, 203 46, 206 48 Z" fill="#D5B8E4"/>
+    <path d="M178 62 C192 66, 200 69, 210 69 C222 69, 232 65, 244 59 C237 77, 226 88, 214 94 C222 103, 227 110, 231 117 C218 122, 203 122, 190 117 C195 109, 201 101, 208 94 C195 86, 184 75, 178 62 Z" fill="none"/>
+    <path d="M208 93 C200 88, 195 91, 196 97 C197 101, 204 98, 208 95 Z" fill="#D5B8E4"/>
+    <path d="M213 93 C221 88, 226 91, 225 97 C224 101, 217 98, 213 95 Z" fill="#D5B8E4"/>
+    <circle cx="210.5" cy="94" r="3" fill="#D5B8E4"/>
+  </g>
+  <text x="210" y="164" text-anchor="middle" fill="#6C059E" font-family="Georgia, serif" font-size="48" letter-spacing="-1">Everbloom</text>
+  <text x="210" y="192" text-anchor="middle" fill="#5B2A86" font-family="cursive, Georgia, serif" font-size="22" letter-spacing="2">by Meena</text>
+</svg>

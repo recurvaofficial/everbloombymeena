@@ -1,26 +1,139 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Everbloom confirmed brand palette */
+  --brand-bg-lavender: #E7D7F1;
+  --brand-purple-deep: #5B2A86;
+  --brand-purple-royal: #6C059E;
+  --brand-purple-card: #55298A;
+  --brand-purple-mid: #9A7BC8;
+  --brand-purple-soft: #D5B8E4;
+  --brand-purple-dark: #3D1766;
+  --brand-ink: #2A1140;
+
+  /* Dynamic chapter theming defaults (Chapter 01) */
+  --chapter-bg-from: #14302D;
+  --chapter-bg-to: #0B1B1A;
+  --chapter-glow: rgba(201, 119, 107, 0.24);
+  --chapter-text: #F6F0EC;
+  --chapter-text-muted: rgba(246, 240, 236, 0.72);
+  --chapter-accent: #C9776B;
+  --chapter-purple-ink: #D8BAFA;
+  --chapter-rule: rgba(246, 240, 236, 0.34);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display), Georgia, serif;
+  --font-script: var(--font-script), cursive;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--brand-bg-lavender);
+  color: var(--brand-ink);
+  scroll-behavior: auto; /* Lenis drives smooth scroll */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  background-color: var(--chapter-bg-to);
+  color: var(--chapter-text);
+  transition: background-color 0.3s ease-in-out;
+}
+
+/* Custom cursor active on fine-pointer desktops (restores native cursor on links, buttons, inputs, and text) */
+@media (hover: hover) and (pointer: fine) {
+  body.has-custom-cursor {
+    cursor: none;
+  }
+  body.has-custom-cursor a,
+  body.has-custom-cursor button:not([data-bouquet-interactive="true"]) {
+    cursor: pointer;
+  }
+  body.has-custom-cursor input,
+  body.has-custom-cursor textarea,
+  body.has-custom-cursor select {
+    cursor: text;
+  }
+  body.has-custom-cursor [data-bouquet-interactive="true"] {
+    cursor: none;
+  }
+}
+
+/* Editorial-meets-handmade typography helpers */
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-script {
+  font-family: var(--font-script), cursive;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .font-mono-label {
+    font-size: 12px;
+  }
+}
+
+/* Subtle organic film grain overlay (GPU-composited SVG turbulence) */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.38'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  mix-blend-mode: overlay;
+}
+
+/* Soft viewport vignette + bottom fade */
+.viewport-vignette {
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 48%, transparent 52%, rgba(8, 5, 16, 0.32) 100%),
+    linear-gradient(to top, rgba(8, 5, 16, 0.42) 0%, transparent 18%);
+}
+
+/* Hand-drawn / sketchy ghost word stroke treatment */
+.ghost-word-sketch {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  -webkit-text-stroke: 1.25px currentColor;
+  color: transparent;
+  opacity: 0.05;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Sketchy hairline dash rule */
+.sketch-rule {
+  height: 1px;
+  background-image: repeating-linear-gradient(
+    to right,
+    currentColor 0,
+    currentColor 6px,
+    transparent 6px,
+    transparent 10px
+  );
+  opacity: 0.36;
+}
+
+/* Accessible reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
