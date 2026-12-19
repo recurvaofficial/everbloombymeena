@@ -1,279 +1,538 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import Lenis from 'lenis';
-import { BOUQUETS } from '@/data/content';
-import { buildWhatsAppLink } from '@/lib/order';
+import dynamic from 'next/dynamic';
+import { BOUQUETS, SITE_CONFIG } from '@/data/content';
+import { FallingPetalsController, PETAL_CONFIG } from '@/lib/fallingPetals';
+import {
+  DURATION,
+  EASING,
+  easeInOut,
+  easeOut,
+  lerpOklab,
+  parseToOklab,
+} from '@/lib/motion';
 import { useSceneStore } from '@/store/useSceneStore';
 import { RotatingCornerStamp } from './BrandMarks';
 import { ChapterSection } from './ChapterSection';
 import { CustomCursor } from './CustomCursor';
 import { FinaleSection } from './FinaleSection';
-import { OrderDrawer } from './OrderDrawer';
 import { PetalLoader } from './PetalLoader';
 import { TopNav } from './TopNav';
-import { WebGLStage } from './WebGLStage';
 
-const CHAPTER_COUNT = BOUQUETS.length; // 7 horizontal chapters (indices 0..6)
+// Code-split OrderDrawer & lower sections so initial JS stays lean
+const OrderDrawer = dynamic(() => import('./OrderDrawer'), {
+  ssr: false,
+  loading: () => null,
+});
 
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  const n = parseInt(clean, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
+const CHAPTER_COUNT = BOUQUETS.length;
 
-function mixHex(a: string, b: string, t: number): string {
-  const [r1, g1, b1] = hexToRgb(a);
-  const [r2, g2, b2] = hexToRgb(b);
-  const r = Math.round(r1 + (r2 - r1) * t);
-  const g = Math.round(g1 + (g2 - g1) * t);
-  const bl = Math.round(b1 + (b2 - b1) * t);
-  return `rgb(${r}, ${g}, ${bl})`;
-}
+const GLIDE_CONFIG = {
+  durationMs: DURATION.pageGlideMs,
+  reducedDurationMs: DURATION.pageReducedMs,
+  lockBufferMs: 150,
+  wheelThresholdPx: 40,
+  wheelIdleResetMs: 140,
+  textOutEnd: 0.4, // Outgoing text fades out + moves up 12px in first 40%
+  textInStart: 0.5, // Incoming text rises from 12px below in last 50%
+  textStaggerMs: DURATION.textStaggerMs,
+  textOffsetPx: 12,
+  bouquetLagRatio: 0.15, // ~15% slower than track
+  ghostLagRatio: 0.5, // ~50% of bouquet parallax speed
+} as const;
 
-function easeInOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
+const CURSOR_LIGHT_FG = parseToOklab('#4B1F7A');
+const CURSOR_DARK_FG = parseToOklab('#E8D8F2');
 
-function applyInterpolatedChapterVars(chapterFloat: number) {
-  const root = document.documentElement;
-  const clamped = Math.max(0, Math.min(CHAPTER_COUNT - 1, chapterFloat));
-  const idxA = Math.floor(clamped);
-  const idxB = Math.min(CHAPTER_COUNT - 1, idxA + 1);
-  const t = easeInOut(Math.max(0, Math.min(1, clamped - idxA)));
-
-  const pA = BOUQUETS[idxA].palette;
-  const pB = BOUQUETS[idxB].palette;
-
-  root.style.setProperty('--chapter-bg-from', mixHex(pA.bgFrom, pB.bgFrom, t));
-  root.style.setProperty('--chapter-bg-to', mixHex(pA.bgTo, pB.bgTo, t));
-  root.style.setProperty('--chapter-accent', mixHex(pA.accent, pB.accent, t));
-  root.style.setProperty('--chapter-text', mixHex(pA.text, pB.text, t));
-  root.style.setProperty('--chapter-purple-ink', mixHex(pA.purpleInk, pB.purpleInk, t));
-
-  const dom = t < 0.5 ? pA : pB;
-  root.style.setProperty('--chapter-glow', dom.radialGlow);
-  root.style.setProperty('--chapter-text-muted', dom.textMuted);
-}
+// Pre-parsed OKLab palettes (no grey wash between light and dark pages)
+const PARSED_PALETTES = BOUQUETS.map((b) => ({
+  bgFrom: parseToOklab(b.palette.bgFrom),
+  bgTo: parseToOklab(b.palette.bgTo),
+  glow: parseToOklab(b.palette.radialGlow),
+  text: parseToOklab(b.palette.text),
+  textMuted: parseToOklab(b.palette.textMuted),
+  accent: parseToOklab(b.palette.accent),
+  purpleInk: parseToOklab(b.palette.purpleInk),
+  cursorColor: b.palette.mode === 'dark' ? CURSOR_DARK_FG : CURSOR_LIGHT_FG,
+  cursorOutline: b.palette.mode === 'dark' ? CURSOR_LIGHT_FG : CURSOR_DARK_FG,
+}));
 
 export function EverbloomExperience() {
-  const lenisRef = useRef<Lenis | null>(null);
-  const horizontalRunwayRef = useRef<HTMLDivElement>(null);
-  const horizontalTrackRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const desktopStageRef = useRef<HTMLDivElement>(null);
+  const desktopTrackRef = useRef<HTMLDivElement>(null);
+  const petalCanvasRef = useRef<HTMLCanvasElement>(null);
+  const mobileWrapRef = useRef<HTMLDivElement>(null);
+  const mobileTrackRef = useRef<HTMLDivElement>(null);
   const verticalSectionRef = useRef<HTMLDivElement>(null);
-  const isHorizontalRef = useRef(true);
+  const fixedUiRef = useRef<HTMLDivElement>(null);
+  const fixedIgRef = useRef<HTMLDivElement>(null);
+  const fixedStampRef = useRef<HTMLDivElement>(null);
 
-  // Lerp-smoothed state for silky scroll-driven horizontal pan
-  const targetChapterRef = useRef(0);
-  const smoothChapterRef = useRef(0);
-  const lastScrollYRef = useRef(0);
-  const directionRef = useRef<1 | -1>(1);
+  const currentIdxRef = useRef(0);
+  const inVerticalRef = useRef(false);
+  const glidingRef = useRef(false);
+  const lockUntilRef = useRef(0);
+  const wheelAccRef = useRef(0);
+  const wheelResetTimerRef = useRef<number | null>(null);
+  const startGlideRef = useRef<((targetIdx: number, instant?: boolean) => void) | null>(null);
+  const petalCtrlRef = useRef<FallingPetalsController | null>(null);
+  const heroNodesRef = useRef<{
+    bouquet: HTMLElement | null;
+    lines: Array<{ el: HTMLElement; order: number }>;
+  }>({ bouquet: null, lines: [] });
 
-  const scrollProgress = useSceneStore((s) => s.scrollProgress);
+  const loaderDone = useSceneStore((s) => s.loaderDone);
   const activeChapterIndex = useSceneStore((s) => s.activeChapterIndex);
-  const chapterFloat = useSceneStore((s) => s.chapterFloat);
-  const scrollDirection = useSceneStore((s) => s.scrollDirection);
-  const verticalFade = useSceneStore((s) => s.verticalFade);
-  const isHorizontalMode = useSceneStore((s) => s.isHorizontalMode);
-  const setScrollMetrics = useSceneStore((s) => s.setScrollMetrics);
-  const setCursorMode = useSceneStore((s) => s.setCursorMode);
+  const inVerticalSection = useSceneStore((s) => s.inVerticalSection);
+  const orderTarget = useSceneStore((s) => s.orderTarget);
+  const setActiveChapterIndex = useSceneStore((s) => s.setActiveChapterIndex);
+  const setInVerticalSection = useSceneStore((s) => s.setInVerticalSection);
+  const openBouquetOrder = useSceneStore((s) => s.openBouquetOrder);
   const openCustomOrder = useSceneStore((s) => s.openCustomOrder);
 
-  // Mid-transition bridge ghost word (fills space intentionally outside petal corridor)
-  const baseIdx = Math.max(0, Math.min(CHAPTER_COUNT - 1, Math.floor(chapterFloat)));
-  const nextIdx = Math.min(CHAPTER_COUNT - 1, baseIdx + 1);
-  const frac = chapterFloat - baseIdx;
-  const incomingIdx = scrollDirection >= 0 ? nextIdx : baseIdx;
-  const bridgeBell =
-    isHorizontalMode && verticalFade < 0.25 && frac > 0.14 && frac < 0.86
-      ? Math.sin(((frac - 0.14) / 0.72) * Math.PI)
-      : 0;
-  const bridgeGhostOpacity = Math.pow(Math.max(0, bridgeBell), 1.15) * 0.125;
+  // Connected-sheet open progress driven by PetalLoader (1400ms, cubic-bezier(0.76,0,0.24,1))
+  // Animates the first-screen stage separately so fixed UI ancestors never have a transform.
+  const handleLoaderOpenProgress = useCallback((eased: number, linear: number) => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isDesktop = window.innerWidth >= 1024;
+    const heroLayer = isDesktop ? desktopStageRef.current : mobileWrapRef.current;
 
-  const getHorizontalSpanPx = useCallback(() => {
-    if (!horizontalRunwayRef.current) return window.innerHeight * 5.2;
-    return Math.max(1, horizontalRunwayRef.current.offsetHeight - window.innerHeight);
-  }, []);
+    if (heroLayer) {
+      if (reduced) {
+        heroLayer.style.opacity = eased.toFixed(3);
+      } else {
+        heroLayer.style.willChange = 'transform';
+        heroLayer.style.transform = `translate3d(0, ${((1 - eased) * 100).toFixed(3)}dvh, 0)`;
+      }
+    }
 
-  const scrollToChapterIndex = useCallback(
-    (idx: number) => {
-      const clamped = Math.max(0, Math.min(CHAPTER_COUNT - 1, idx));
-      const isHoriz = window.innerWidth >= 768 && window.innerHeight >= 540;
+    // Hero bouquet rises with a 12% lag
+    const heroBouq = heroNodesRef.current.bouquet;
+    if (heroBouq && !reduced) {
+      const lagVh = (1 - eased) * 12;
+      heroBouq.style.transform = `translate3d(0, ${lagVh.toFixed(2)}dvh, 0) scale(${(0.96 + 0.04 * eased).toFixed(3)})`;
+    }
 
-      if (isHoriz) {
-        const span = getHorizontalSpanPx();
-        const targetY = (clamped / (CHAPTER_COUNT - 1)) * span;
-        if (lenisRef.current) lenisRef.current.scrollTo(targetY);
-        else window.scrollTo({ top: targetY, behavior: 'smooth' });
+    // Headline lines stagger in at 55-100% of the movement (70ms apart)
+    const lines = heroNodesRef.current.lines;
+    const dur = reduced ? DURATION.loaderReducedMs : DURATION.loaderOpenMs;
+    const elapsed = linear * dur;
+    const baseMs = dur * 0.55;
+    const spanMs = Math.max(120, dur - baseMs - DURATION.textStaggerMs * 4);
+    lines.forEach(({ el, order }) => {
+      if (reduced) {
+        el.style.opacity = eased.toFixed(3);
         return;
       }
+      const lt = Math.max(
+        0,
+        Math.min(1, (elapsed - (baseMs + order * DURATION.textStaggerMs)) / spanMs)
+      );
+      const le = easeOut(lt);
+      el.style.opacity = le.toFixed(3);
+      el.style.transform = `translate3d(0, ${((1 - le) * 12).toFixed(1)}px, 0)`;
+    });
 
-      const el = document.querySelector<HTMLElement>(`#chapter-${BOUQUETS[clamped].number}`);
-      if (el) {
-        if (lenisRef.current) lenisRef.current.scrollTo(el);
-        else el.scrollIntoView({ behavior: 'smooth' });
+    // Nav, Instagram button, and stamp fade in at 80%
+    const uiOpacity = reduced
+      ? eased
+      : Math.max(0, Math.min(1, (linear - 0.8) / 0.2));
+    const uiVal = uiOpacity.toFixed(3);
+    if (fixedUiRef.current) fixedUiRef.current.style.opacity = uiVal;
+    if (fixedIgRef.current) fixedIgRef.current.style.opacity = uiVal;
+    if (fixedStampRef.current) fixedStampRef.current.style.opacity = uiVal;
+  }, []);
+
+  const handleLoaderOpenComplete = useCallback(() => {
+    // Clear every transform after open so fixed UI and showcase behave normally
+    if (desktopStageRef.current) {
+      desktopStageRef.current.style.transform = '';
+      desktopStageRef.current.style.opacity = '';
+      desktopStageRef.current.style.willChange = 'auto';
+    }
+    if (mobileWrapRef.current) {
+      mobileWrapRef.current.style.transform = '';
+      mobileWrapRef.current.style.opacity = '';
+      mobileWrapRef.current.style.willChange = 'auto';
+    }
+    if (heroNodesRef.current.bouquet) {
+      heroNodesRef.current.bouquet.style.transform = 'translate3d(0, 0, 0) scale(1)';
+    }
+    heroNodesRef.current.lines.forEach(({ el }) => {
+      el.style.opacity = '1';
+      el.style.transform = 'translate3d(0, 0, 0)';
+    });
+    if (fixedUiRef.current) fixedUiRef.current.style.opacity = '1';
+    if (fixedIgRef.current) fixedIgRef.current.style.opacity = '1';
+    if (fixedStampRef.current) fixedStampRef.current.style.opacity = '1';
+
+    // Set Chapter 01 cursor polarity (dark green bg -> lavender cursor)
+    const p0 = PARSED_PALETTES[0];
+    document.documentElement.style.setProperty('--cursor-color', lerpOklab(p0.cursorColor, p0.cursorColor, 0));
+    document.documentElement.style.setProperty('--cursor-outline', lerpOklab(p0.cursorOutline, p0.cursorOutline, 0));
+
+    // Start/ensure falling petals are running smoothly after open sequence finishes
+    petalCtrlRef.current?.resume();
+  }, []);
+
+  const goToChapter = useCallback((idx: number, instant = false) => {
+    const clamped = Math.max(0, Math.min(CHAPTER_COUNT - 1, idx));
+    if (window.innerWidth >= 1024) {
+      if (window.scrollY > 10) {
+        window.scrollTo({ top: 0, behavior: instant ? 'auto' : 'smooth' });
       }
-    },
-    [getHorizontalSpanPx]
-  );
+      startGlideRef.current?.(clamped, instant);
+      return;
+    }
+
+    const mobileTrack = mobileTrackRef.current;
+    if (mobileTrack) {
+      mobileTrack.scrollTo({
+        left: clamped * mobileTrack.clientWidth,
+        behavior: instant ? 'auto' : 'smooth',
+      });
+      if (window.scrollY > window.innerHeight * 0.4) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }, []);
 
   const handleNavigateTo = useCallback(
     (selector: string) => {
       if (selector === '#atelier' || selector === '#finale') {
         const el = document.querySelector<HTMLElement>(selector);
-        if (el) {
-          if (lenisRef.current) lenisRef.current.scrollTo(el);
-          else el.scrollIntoView({ behavior: 'smooth' });
-        }
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
         return;
       }
       const match = selector.match(/^#chapter-(\d{2})$/);
       if (match) {
-        scrollToChapterIndex(parseInt(match[1], 10) - 1);
+        goToChapter(parseInt(match[1], 10) - 1);
         return;
       }
-      scrollToChapterIndex(0);
+      goToChapter(0);
     },
-    [scrollToChapterIndex]
+    [goToChapter]
   );
 
+  // Lock document scroll while loader is still on screen
   useEffect(() => {
-    applyInterpolatedChapterVars(0);
+    if (loaderDone) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [loaderDone]);
 
+  useEffect(() => {
+    const stage = desktopStageRef.current;
+    const track = desktopTrackRef.current;
+    const canvas = petalCanvasRef.current;
+    const root = document.documentElement;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const lenis = new Lenis({
-      duration: reducedMotion ? 0.01 : 1.15,
-      easing: (t) => 1 - Math.pow(1 - t, 3),
-      smoothWheel: !reducedMotion,
-    });
-    lenisRef.current = lenis;
 
-    const computeTargets = () => {
-      const isHoriz = window.innerWidth >= 768 && window.innerHeight >= 540;
-      isHorizontalRef.current = isHoriz;
+    const petalCtrl = canvas
+      ? new FallingPetalsController(
+          canvas,
+          BOUQUETS.map((b) => b.palette.particleColors),
+          reducedMotion
+        )
+      : null;
+    petalCtrlRef.current = petalCtrl;
 
-      const y = window.scrollY;
-      if (Math.abs(y - lastScrollYRef.current) > 0.5) {
-        directionRef.current = y >= lastScrollYRef.current ? 1 : -1;
-        lastScrollYRef.current = y;
-      }
+    // Cache DOM refs once (zero querySelector inside rAF)
+    const mediaNodes = track
+      ? Array.from(track.querySelectorAll<HTMLElement>('[data-media-slide]')).map((el) => ({
+          bouquet: el.querySelector<HTMLElement>('[data-media-bouquet]'),
+          ghost: el.querySelector<HTMLElement>('[data-media-ghost]'),
+        }))
+      : [];
 
-      const docMax = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      const scrollProgress = Math.max(0, Math.min(1, y / docMax));
+    const textNodes = stage
+      ? Array.from(stage.querySelectorAll<HTMLElement>('[data-text-slide]')).map((el) => ({
+          root: el,
+          lines: Array.from(el.querySelectorAll<HTMLElement>('[data-text-line]')).map((line) => ({
+            el: line,
+            order: parseInt(line.getAttribute('data-text-line') || '0', 10),
+          })),
+        }))
+      : [];
 
-      let verticalFade = 0;
-
-      if (isHoriz) {
-        const span = getHorizontalSpanPx();
-        const horizProgress = Math.max(0, Math.min(1, y / span));
-        targetChapterRef.current = horizProgress * (CHAPTER_COUNT - 1);
-
-        if (y > span) {
-          verticalFade = Math.min(1, (y - span) / (window.innerHeight * 0.55));
-        }
-      } else {
-        if (horizontalTrackRef.current) {
-          horizontalTrackRef.current.style.transform = 'none';
-        }
-        const sections = Array.from(
-          document.querySelectorAll<HTMLElement>('[data-chapter-index]')
-        );
-        let foundChapter = 0;
-        const viewportMid = y + window.innerHeight * 0.45;
-        for (let i = 0; i < sections.length; i++) {
-          const el = sections[i];
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (viewportMid >= top && viewportMid <= top + height) {
-            const local = (viewportMid - top) / Math.max(1, height);
-            foundChapter = i + Math.max(0, Math.min(0.999, (local - 0.58) / 0.42));
-            break;
-          }
-          if (i === sections.length - 1 && viewportMid > top + height) {
-            foundChapter = sections.length - 1;
-          }
-        }
-        targetChapterRef.current = foundChapter;
-        if (verticalSectionRef.current) {
-          const vTop = verticalSectionRef.current.offsetTop - window.innerHeight * 0.6;
-          if (y > vTop) {
-            verticalFade = Math.min(1, (y - vTop) / (window.innerHeight * 0.6));
-          }
-        }
-      }
-
-      return { scrollProgress, verticalFade, isHoriz };
+    // Save hero node references for the loader open stagger
+    heroNodesRef.current = {
+      bouquet: mediaNodes[0]?.bouquet || null,
+      lines: textNodes[0]?.lines || [],
     };
 
-    // Smooth lerp ticker synced with GSAP so horizontal translation & chapter state lag smoothly
-    let lastStoreTime = 0;
-    const tick = (time: number) => {
-      lenis.raf(time * 1000);
+    const applyBackdropVars = (fromIdx: number, toIdx: number, t: number) => {
+      const a = PARSED_PALETTES[fromIdx];
+      const b = PARSED_PALETTES[toIdx];
+      const bgFrom = lerpOklab(a.bgFrom, b.bgFrom, t);
+      const bgTo = lerpOklab(a.bgTo, b.bgTo, t);
+      const glow = lerpOklab(a.glow, b.glow, t);
+      const text = lerpOklab(a.text, b.text, t);
+      const textMuted = lerpOklab(a.textMuted, b.textMuted, t);
+      const accent = lerpOklab(a.accent, b.accent, t);
+      const purpleInk = lerpOklab(a.purpleInk, b.purpleInk, t);
 
-      const { scrollProgress, verticalFade, isHoriz } = computeTargets();
-      const lerpRate = reducedMotion ? 1 : 0.14;
-      const diff = targetChapterRef.current - smoothChapterRef.current;
-
-      if (Math.abs(diff) < 0.0004) {
-        smoothChapterRef.current = targetChapterRef.current;
-      } else {
-        smoothChapterRef.current += diff * lerpRate;
+      if (backdropRef.current) {
+        backdropRef.current.style.background = `radial-gradient(circle at 60% 48%, ${glow} 0%, transparent 56%), linear-gradient(155deg, ${bgFrom} 0%, ${bgTo} 100%)`;
       }
-
-      const chapterFloat = smoothChapterRef.current;
-
-      if (isHoriz && horizontalTrackRef.current) {
-        const tx = -chapterFloat * window.innerWidth;
-        horizontalTrackRef.current.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
+      if (stage) {
+        stage.style.background = 'transparent';
       }
+      root.style.setProperty('--chapter-bg-from', bgFrom);
+      root.style.setProperty('--chapter-bg-to', bgTo);
+      root.style.setProperty('--chapter-glow', glow);
+      root.style.setProperty('--chapter-text', text);
+      root.style.setProperty('--chapter-text-muted', textMuted);
+      root.style.setProperty('--chapter-accent', accent);
+      root.style.setProperty('--chapter-purple-ink', purpleInk);
+      if (useSceneStore.getState().loaderDone) {
+        root.style.setProperty('--cursor-color', lerpOklab(a.cursorColor, b.cursorColor, t));
+        root.style.setProperty('--cursor-outline', lerpOklab(a.cursorOutline, b.cursorOutline, t));
+      }
+    };
 
-      applyInterpolatedChapterVars(chapterFloat);
-
-      const activeChapterIndex = Math.max(
-        0,
-        Math.min(CHAPTER_COUNT - 1, Math.round(chapterFloat))
-      );
-
-      // Clear SHAKE cursor state whenever leaving settled hold
-      if (verticalFade > 0.1 || Math.abs(chapterFloat - activeChapterIndex) >= 0.12) {
-        if (useSceneStore.getState().cursorMode === 'bouquet') {
-          setCursorMode('default');
+    const setSettledState = (idx: number) => {
+      const vw = window.innerWidth || 1;
+      if (track) {
+        track.style.transform = `translate3d(${(-idx * vw).toFixed(1)}px, 0, 0)`;
+      }
+      mediaNodes.forEach((m, i) => {
+        if (m.bouquet) {
+          m.bouquet.style.transform = `translate3d(0, 0, 0) scale(${i === idx ? 1 : 0.96})`;
+          m.bouquet.style.willChange = 'auto';
         }
-      }
-
-      // Throttle React store updates cleanly when nearly idle
-      if (Math.abs(diff) > 0.0005 || time - lastStoreTime > 0.04) {
-        lastStoreTime = time;
-        setScrollMetrics({
-          scrollProgress,
-          chapterFloat,
-          activeChapterIndex,
-          verticalFade,
-          scrollDirection: directionRef.current,
-          scrollVelocity: lenis.velocity || 0,
-          isHorizontalMode: isHoriz,
+        if (m.ghost) {
+          m.ghost.style.transform = 'translate3d(-50%, -50%, 0)';
+          m.ghost.style.willChange = 'auto';
+        }
+      });
+      textNodes.forEach((t, i) => {
+        const show = i === idx;
+        t.root.style.visibility = show ? 'visible' : 'hidden';
+        t.lines.forEach(({ el }) => {
+          el.style.opacity = show ? '1' : '0';
+          el.style.transform = 'translate3d(0, 0, 0)';
+          el.style.willChange = 'auto';
         });
-      }
+      });
+      applyBackdropVars(idx, idx, 0);
+      petalCtrl?.setPaletteBlend(idx, idx, 0, 1);
     };
 
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    let glideRaf = 0;
 
-    // Map horizontal two-finger trackpad swipes into the horizontal runway
+    const startGlide = (targetIdx: number, instant = false) => {
+      const fromIdx = currentIdxRef.current;
+      const toIdx = Math.max(0, Math.min(CHAPTER_COUNT - 1, targetIdx));
+      if (toIdx === fromIdx && !instant) return;
+
+      if (instant) {
+        cancelAnimationFrame(glideRaf);
+        glidingRef.current = false;
+        currentIdxRef.current = toIdx;
+        setActiveChapterIndex(toIdx);
+        setSettledState(toIdx);
+        return;
+      }
+
+      const duration = reducedMotion
+        ? GLIDE_CONFIG.reducedDurationMs
+        : GLIDE_CONFIG.durationMs;
+
+      cancelAnimationFrame(glideRaf);
+      glidingRef.current = true;
+      lockUntilRef.current = performance.now() + duration + GLIDE_CONFIG.lockBufferMs;
+
+      const fromText = textNodes[fromIdx];
+      const toText = textNodes[toIdx];
+      const fromMedia = mediaNodes[fromIdx];
+      const toMedia = mediaNodes[toIdx];
+      if (fromText) {
+        fromText.root.style.visibility = 'visible';
+        fromText.lines.forEach(({ el }) => (el.style.willChange = 'transform, opacity'));
+      }
+      if (toText) {
+        toText.root.style.visibility = 'visible';
+        toText.lines.forEach(({ el }) => (el.style.willChange = 'transform, opacity'));
+      }
+      if (fromMedia?.bouquet) fromMedia.bouquet.style.willChange = 'transform';
+      if (toMedia?.bouquet) toMedia.bouquet.style.willChange = 'transform';
+      if (fromMedia?.ghost) fromMedia.ghost.style.willChange = 'transform';
+      if (toMedia?.ghost) toMedia.ghost.style.willChange = 'transform';
+
+      const startTime = performance.now();
+      const vw = window.innerWidth || 1;
+      const spanPx = (toIdx - fromIdx) * vw;
+
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const linear = Math.min(1, elapsed / duration);
+        const eased = easeInOut(linear);
+
+        // 1. OKLab background & text variable crossfade over full 1500ms
+        applyBackdropVars(fromIdx, toIdx, eased);
+
+        // 2. Falling petals blend palette over glide & gently speed up ~1.5x
+        const boost = 1 + (PETAL_CONFIG.glideSpeedBoost - 1) * Math.sin(linear * Math.PI);
+        petalCtrl?.setPaletteBlend(fromIdx, toIdx, eased, boost);
+
+        // 3. Track horizontal glide + bouquet parallax lag (15%) + ghost word (50% of bouquet)
+        if (!reducedMotion && track) {
+          const trackX = -(fromIdx * vw + spanPx * eased);
+          track.style.transform = `translate3d(${trackX.toFixed(1)}px, 0, 0)`;
+
+          const bouqLag = spanPx * GLIDE_CONFIG.bouquetLagRatio * Math.sin(linear * Math.PI);
+          const ghostLag = bouqLag * GLIDE_CONFIG.ghostLagRatio;
+
+          if (fromMedia?.bouquet) {
+            const s = 1 - 0.04 * eased;
+            fromMedia.bouquet.style.transform = `translate3d(${bouqLag.toFixed(1)}px, 0, 0) scale(${s.toFixed(3)})`;
+          }
+          if (toMedia?.bouquet) {
+            const s = 0.96 + 0.04 * eased;
+            toMedia.bouquet.style.transform = `translate3d(${bouqLag.toFixed(1)}px, 0, 0) scale(${s.toFixed(3)})`;
+          }
+          if (fromMedia?.ghost) {
+            fromMedia.ghost.style.transform = `translate3d(calc(-50% + ${ghostLag.toFixed(1)}px), -50%, 0)`;
+          }
+          if (toMedia?.ghost) {
+            toMedia.ghost.style.transform = `translate3d(calc(-50% + ${ghostLag.toFixed(1)}px), -50%, 0)`;
+          }
+        }
+
+        // 4. Outgoing text: fade out & move up 12px in first 40%
+        if (fromText) {
+          const outT = reducedMotion ? eased : Math.min(1, linear / GLIDE_CONFIG.textOutEnd);
+          const outEase = easeOut(outT);
+          const outOpacity = 1 - outEase;
+          const outY = reducedMotion ? 0 : -GLIDE_CONFIG.textOffsetPx * outEase;
+          fromText.lines.forEach(({ el }) => {
+            el.style.opacity = outOpacity.toFixed(3);
+            el.style.transform = `translate3d(0, ${outY.toFixed(1)}px, 0)`;
+          });
+        }
+
+        // 5. Incoming text: fade in & rise from 12px below in last 50%, 70ms stagger
+        if (toText) {
+          const inBaseMs = duration * GLIDE_CONFIG.textInStart;
+          const inSpanMs = Math.max(120, duration - inBaseMs - GLIDE_CONFIG.textStaggerMs * 4);
+          toText.lines.forEach(({ el, order }) => {
+            const lineT = reducedMotion
+              ? eased
+              : Math.max(
+                  0,
+                  Math.min(1, (elapsed - (inBaseMs + order * GLIDE_CONFIG.textStaggerMs)) / inSpanMs)
+                );
+            const lineEase = easeOut(lineT);
+            const inY = reducedMotion ? 0 : GLIDE_CONFIG.textOffsetPx * (1 - lineEase);
+            el.style.opacity = lineEase.toFixed(3);
+            el.style.transform = `translate3d(0, ${inY.toFixed(1)}px, 0)`;
+          });
+        }
+
+        if (linear < 1) {
+          glideRaf = requestAnimationFrame(step);
+        } else {
+          glidingRef.current = false;
+          currentIdxRef.current = toIdx;
+          setActiveChapterIndex(toIdx);
+          setSettledState(toIdx);
+        }
+      };
+
+      glideRaf = requestAnimationFrame(step);
+    };
+
+    startGlideRef.current = startGlide;
+
+    // Desktop wheel / trackpad gesture lock (one gesture = one page, 40px threshold)
     const onWheel = (e: WheelEvent) => {
-      if (!isHorizontalRef.current) return;
-      const span = getHorizontalSpanPx();
-      if (window.scrollY <= span + 20 && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 1) {
-        window.scrollBy({ top: e.deltaX, behavior: 'auto' });
+      if (!useSceneStore.getState().loaderDone) return;
+      if (window.innerWidth < 1024) return;
+      if (useSceneStore.getState().orderTarget) return;
+      if (window.scrollY > 10) return;
+
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (delta === 0) return;
+
+      const now = performance.now();
+      if (now < lockUntilRef.current || glidingRef.current) {
+        e.preventDefault();
+        return;
+      }
+
+      const current = currentIdxRef.current;
+      if (delta > 0 && current === CHAPTER_COUNT - 1) {
+        wheelAccRef.current = 0;
+        return;
+      }
+      if (delta < 0 && current === 0) {
+        wheelAccRef.current = 0;
+        return;
+      }
+
+      e.preventDefault();
+
+      if (wheelResetTimerRef.current) window.clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = window.setTimeout(() => {
+        wheelAccRef.current = 0;
+      }, GLIDE_CONFIG.wheelIdleResetMs);
+
+      wheelAccRef.current += delta;
+      if (Math.abs(wheelAccRef.current) >= GLIDE_CONFIG.wheelThresholdPx) {
+        const dir = wheelAccRef.current > 0 ? 1 : -1;
+        wheelAccRef.current = 0;
+        if (wheelResetTimerRef.current) window.clearTimeout(wheelResetTimerRef.current);
+        startGlide(current + dir);
       }
     };
 
-    // Keyboard navigation: ArrowLeft/Right primary, PageUp/Down secondary
+    const onScroll = () => {
+      const y = window.scrollY;
+      const vh = window.innerHeight || 1;
+      const enteringVertical =
+        window.innerWidth >= 1024
+          ? y > vh * 0.45
+          : Boolean(verticalSectionRef.current && y + vh * 0.5 >= verticalSectionRef.current.offsetTop);
+
+      if (enteringVertical !== inVerticalRef.current) {
+        inVerticalRef.current = enteringVertical;
+        setInVerticalSection(enteringVertical);
+        if (enteringVertical) {
+          root.style.setProperty('--cursor-color', '#4B1F7A');
+          root.style.setProperty('--cursor-outline', '#E8D8F2');
+        } else {
+          const p = PARSED_PALETTES[currentIdxRef.current];
+          root.style.setProperty('--cursor-color', lerpOklab(p.cursorColor, p.cursorColor, 0));
+          root.style.setProperty('--cursor-outline', lerpOklab(p.cursorOutline, p.cursorOutline, 0));
+        }
+      }
+    };
+
+    const mobileTrack = mobileTrackRef.current;
+    const onMobileScroll = () => {
+      if (!mobileTrack || window.innerWidth >= 1024) return;
+      const w = mobileTrack.clientWidth || 1;
+      const raw = mobileTrack.scrollLeft / w;
+      const fromIdx = Math.max(0, Math.min(CHAPTER_COUNT - 1, Math.floor(raw)));
+      const toIdx = Math.max(0, Math.min(CHAPTER_COUNT - 1, Math.ceil(raw)));
+      const t = raw - fromIdx;
+      petalCtrl?.setPaletteBlend(fromIdx, toIdx, t, 1 + 0.4 * Math.sin(t * Math.PI));
+
+      const rounded = Math.max(0, Math.min(CHAPTER_COUNT - 1, Math.round(raw)));
+      if (rounded !== currentIdxRef.current) {
+        currentIdxRef.current = rounded;
+        setActiveChapterIndex(rounded);
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!useSceneStore.getState().loaderDone) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -283,270 +542,265 @@ export function EverbloomExperience() {
       ) {
         return;
       }
+      if (useSceneStore.getState().orderTarget) return;
 
-      const isHoriz = isHorizontalRef.current;
-      const span = getHorizontalSpanPx();
-      const inVertical = isHoriz && window.scrollY > span + 40;
-      const current = useSceneStore.getState().activeChapterIndex;
+      const current = currentIdxRef.current;
+      if (window.innerWidth >= 1024 && window.scrollY > 10) {
+        if ((e.key === 'ArrowLeft' || e.key === 'PageUp') && window.scrollY <= window.innerHeight + 80) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-        if (!inVertical) {
-          e.preventDefault();
-          if (current < CHAPTER_COUNT - 1) {
-            scrollToChapterIndex(current + 1);
-          } else {
-            handleNavigateTo('#atelier');
-          }
+        e.preventDefault();
+        if (current < CHAPTER_COUNT - 1) {
+          goToChapter(current + 1);
+        } else {
+          handleNavigateTo('#atelier');
         }
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        if (inVertical) {
-          scrollToChapterIndex(CHAPTER_COUNT - 1);
-        } else {
-          scrollToChapterIndex(current - 1);
+        if (current > 0) {
+          goToChapter(current - 1);
         }
       }
     };
 
-    window.addEventListener('wheel', onWheel, { passive: true });
+    const onVisibility = () => {
+      if (document.hidden) {
+        petalCtrl?.stop();
+      } else if (useSceneStore.getState().loaderDone) {
+        petalCtrl?.resume();
+      }
+    };
+
+    const onResume = () => {
+      if (!document.hidden && useSceneStore.getState().loaderDone) {
+        petalCtrl?.resume();
+      }
+    };
+
+    const onResize = () => {
+      petalCtrl?.resize(window.innerWidth, window.innerHeight);
+      if (window.innerWidth >= 1024 && !glidingRef.current) {
+        setSettledState(currentIdxRef.current);
+      }
+    };
+
+    const onOrientationChange = () => {
+      window.setTimeout(onResize, 120);
+    };
+
+    // Always keep the root-mounted canvas running while visible on screen
+    const io = new IntersectionObserver(
+      (entries) => {
+        const isVisible = entries.some((e) => e.isIntersecting);
+        petalCtrl?.setVisible(isVisible);
+      },
+      { threshold: 0.01 }
+    );
+    if (canvas) io.observe(canvas);
+
+    setSettledState(0);
+    petalCtrl?.start();
+
+    // Prepare initial hero & fixed UI states so connected-sheet open reveals them smoothly
+    if (!useSceneStore.getState().loaderDone) {
+      if (fixedUiRef.current) fixedUiRef.current.style.opacity = '0';
+      if (fixedIgRef.current) fixedIgRef.current.style.opacity = '0';
+      if (fixedStampRef.current) fixedStampRef.current.style.opacity = '0';
+      heroNodesRef.current.lines.forEach(({ el }) => {
+        el.style.opacity = '0';
+      });
+    }
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onOrientationChange, { passive: true });
+    window.addEventListener('pageshow', onResume);
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onVisibility);
+    if (mobileTrack) {
+      mobileTrack.addEventListener('scroll', onMobileScroll, { passive: true });
+    }
 
     return () => {
-      gsap.ticker.remove(tick);
-      lenis.destroy();
+      cancelAnimationFrame(glideRaf);
+      if (wheelResetTimerRef.current) window.clearTimeout(wheelResetTimerRef.current);
+      io.disconnect();
+      petalCtrl?.destroy();
+      petalCtrlRef.current = null;
       window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      window.removeEventListener('pageshow', onResume);
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (mobileTrack) {
+        mobileTrack.removeEventListener('scroll', onMobileScroll);
+      }
     };
-  }, [getHorizontalSpanPx, handleNavigateTo, scrollToChapterIndex, setCursorMode, setScrollMetrics]);
-
-  const hideFloatingChrome = verticalFade > 0.45 || scrollProgress > 0.92;
+  }, [goToChapter, handleNavigateTo, setActiveChapterIndex, setInVerticalSection]);
 
   return (
     <div className="relative w-full">
-      <PetalLoader />
+      <PetalLoader
+        onOpenProgress={handleLoaderOpenProgress}
+        onOpenComplete={handleLoaderOpenComplete}
+      />
 
-      {/* Fixed Atmospheric Backdrop */}
+      {/* Slim Top Navigation (fixed, never inside a transformed ancestor) */}
       <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 transition-colors duration-200 ease-in-out"
+        ref={fixedUiRef}
+        className="fixed inset-x-0 top-0 z-30"
         style={{
-          background: `radial-gradient(circle at 52% 48%, var(--chapter-glow) 0%, transparent 56%), linear-gradient(155deg, var(--chapter-bg-from) 0%, var(--chapter-bg-to) 100%)`,
+          pointerEvents: loaderDone ? 'auto' : 'none',
+          transition: `opacity 300ms ${EASING.soft}`,
         }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[2] film-grain opacity-30"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[3] viewport-vignette"
-      />
-
-      {/* Lazy-loaded Fixed WebGL Ambient Petals + Transition Petals/Chenille Tendrils */}
-      <WebGLStage />
-
-      {/* Mid-transition centered incoming ghost word framing the petal corridor */}
-      {bridgeGhostOpacity > 0.005 && (
-        <div
-          aria-hidden="true"
-          className="ghost-word-sketch pointer-events-none fixed left-1/2 md:left-[60%] top-1/2 z-[4] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center leading-none tracking-[-0.03em] [--ghost-fit-w:84vw] md:[--ghost-fit-w:34vw] lg:[--ghost-fit-w:38vw]"
-          style={
-            {
-              '--ghost-chars': Math.max(4, (BOUQUETS[incomingIdx]?.ghostWord || 'Lily').length),
-              fontSize:
-                'clamp(2.8rem, min(calc(var(--ghost-fit-w) / (var(--ghost-chars) * 0.54)), 21vh), 12rem)',
-              opacity: bridgeGhostOpacity.toFixed(3),
-              color: 'var(--chapter-text)',
-            } as React.CSSProperties
-          }
-        >
-          {BOUQUETS[incomingIdx]?.ghostWord}
-        </div>
-      )}
-
-      {/* Fixed Top Navigation */}
-      <TopNav onNavigateTo={handleNavigateTo} />
+      >
+        <TopNav onNavigateTo={handleNavigateTo} />
+      </div>
 
       <main className="relative z-10">
-        {/* Sticky Hybrid Horizontal Runway for the 7 Bouquet Chapters (>=768px & >=540px tall); vertical stack on phones & short landscape */}
+        {/* Desktop (>=1024px): strict 3-zone grid with 1500ms horizontal glide */}
         <div
-          ref={horizontalRunwayRef}
-          className="relative w-full md:h-[620vh]"
+          ref={desktopStageRef}
+          className="hidden lg:block relative h-[100dvh] w-full overflow-hidden bg-transparent"
         >
-          <div className="relative md:sticky md:top-0 md:h-[100svh] md:w-full md:overflow-hidden">
-            <div
-              ref={horizontalTrackRef}
-              className="flex flex-col md:flex-row md:h-[100svh] md:w-max will-change-transform"
-            >
-              {BOUQUETS.map((bouquet, idx) => (
-                <ChapterSection key={bouquet.id} bouquet={bouquet} isFirst={idx === 0} />
-              ))}
-            </div>
+          {/* Tiny static tiled grain (never animated) */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 static-grain" />
+
+          {/* Horizontal translate3d track (bouquet + ghost word only) */}
+          <div
+            ref={desktopTrackRef}
+            className="relative z-[2] flex h-[100dvh] w-max"
+          >
+            {BOUQUETS.map((bouquet, idx) => (
+              <ChapterSection
+                key={bouquet.id}
+                bouquet={bouquet}
+                variant="desktop-media"
+                isActive={idx === activeChapterIndex}
+                isPriorityImage={
+                  idx === 0 ||
+                  idx === 1 ||
+                  idx === activeChapterIndex ||
+                  idx === activeChapterIndex + 1 ||
+                  idx === activeChapterIndex - 1
+                }
+              />
+            ))}
+          </div>
+
+          {/* Anchored text layer (never slides across the screen or gets cut in half) */}
+          {BOUQUETS.map((bouquet, idx) => (
+            <ChapterSection
+              key={`${bouquet.id}-text`}
+              bouquet={bouquet}
+              variant="desktop-text"
+              isActive={idx === activeChapterIndex}
+              isPriorityImage={false}
+            />
+          ))}
+        </div>
+
+        {/* Tablet & Mobile (<1024px): single column with horizontal swipe */}
+        <div ref={mobileWrapRef} className="lg:hidden relative w-full overflow-x-clip">
+          <div
+            ref={mobileTrackRef}
+            className="no-scrollbar flex w-full overflow-x-auto snap-x snap-mandatory overscroll-x-contain"
+            style={{ touchAction: 'pan-y' }}
+          >
+            {BOUQUETS.map((bouquet, idx) => (
+              <ChapterSection
+                key={bouquet.id}
+                bouquet={bouquet}
+                variant="mobile"
+                isActive={idx === activeChapterIndex}
+                isPriorityImage={
+                  idx === 0 ||
+                  idx === 1 ||
+                  idx === activeChapterIndex ||
+                  idx === activeChapterIndex + 1
+                }
+              />
+            ))}
           </div>
         </div>
 
-        {/* Last 2 Pages: Normal Vertical Scroll (Atelier + Seven Ways Lineup + Closing CTA + Footer) */}
+        {/* Vertical Atelier, Seven Bouquets Grid, Closing CTA & Footer */}
         <div ref={verticalSectionRef}>
           <FinaleSection />
         </div>
       </main>
 
-      {/* Dedicated 72px Bottom Row: WhatsApp (left), Floral Pager (center, below bouquet), Stamp (right) */}
-      <nav
-        aria-label="Chapter progress"
-        className={`hidden md:flex fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 h-[52px] items-center gap-1 md:gap-1.5 px-4 max-w-[calc(100vw-280px)] transition-opacity duration-300 ease-in-out ${
-          verticalFade > 0.25 ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      {/* Floating bottom-left Order by Email button (hidden on mobile where chapter order button is visible) */}
+      <div
+        ref={fixedIgRef}
+        className={`hidden md:block fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-5 z-30 transition-opacity duration-300 ${
+          inVerticalSection ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
-        style={{
-          color:
-            BOUQUETS[activeChapterIndex]?.palette.mode === 'dark'
-              ? '#E7D7F1'
-              : '#5B2A86',
-        }}
+        style={{ transitionTimingFunction: EASING.soft }}
       >
-        {BOUQUETS.map((b, idx) => {
-          const isActive = activeChapterIndex === idx && verticalFade <= 0.25;
-          const isPassed = idx <= activeChapterIndex && verticalFade <= 0.25;
-          return (
-            <React.Fragment key={b.id}>
-              <button
-                type="button"
-                onClick={() => scrollToChapterIndex(idx)}
-                onMouseEnter={() => setCursorMode('interactive')}
-                onMouseLeave={() => setCursorMode('default')}
-                aria-label={`Go to Chapter ${b.number}: ${b.chapterTitle}`}
-                aria-current={isActive ? 'step' : undefined}
-                className="group relative flex flex-col items-center p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9A7BC8] rounded-full transition-transform duration-200 ease-in-out active:scale-95"
-              >
-                {/* Tiny hand-drawn 5-petal doodle flower that blooms open when passed/active */}
-                <svg
-                  viewBox="0 0 28 28"
-                  fill="none"
-                  className={`transition-[transform,width,height] duration-300 ease-in-out ${
-                    isActive ? 'h-6 w-6 scale-110 -rotate-6' : 'h-4 w-4 scale-95'
-                  }`}
-                >
-                  {isPassed ? (
-                    <>
-                      <path
-                        d="M14 4.5 C16.8 2, 21 4.8, 19.5 8.8 C24 9.5, 24 14.8, 19.8 15.6 C21.2 20, 16.5 22.8, 14 19 C11.5 22.8, 6.8 20, 8.2 15.6 C4 14.8, 4 9.5, 8.5 8.8 C7 4.8, 11.2 2, 14 4.5 Z"
-                        fill={isActive ? '#D5B8E4' : 'currentColor'}
-                        fillOpacity={isActive ? 0.92 : 0.28}
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinejoin="round"
-                      />
-                      <circle
-                        cx="14"
-                        cy="12.5"
-                        r="1.9"
-                        fill="currentColor"
-                      />
-                    </>
-                  ) : (
-                    /* Delicate unbloomed bud outline for upcoming chapters */
-                    <path
-                      d="M14 6 C17.5 9.5, 17.5 16.5, 14 20 C10.5 16.5, 10.5 9.5, 14 6 Z"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeOpacity="0.55"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    />
-                  )}
-                </svg>
-
-                <span
-                  className={`font-script tabular-nums text-[13px] leading-none transition-[transform,opacity] duration-200 ease-in-out ${
-                    isActive
-                      ? 'opacity-100 translate-y-0 font-bold'
-                      : 'opacity-0 -translate-y-1 group-hover:opacity-75 group-hover:translate-y-0'
-                  }`}
-                >
-                  {b.number}
-                </span>
-              </button>
-
-              {/* Thin hand-sketched stem thread between flowers */}
-              {idx < BOUQUETS.length - 1 && (
-                <svg
-                  viewBox="0 0 18 8"
-                  fill="none"
-                  aria-hidden="true"
-                  className="w-3.5 h-2 -mt-3 opacity-50"
-                >
-                  <path
-                    d="M1 4.5 Q 9 2.2, 17 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                    strokeDasharray={idx < activeChapterIndex ? undefined : '2.5 2.5'}
-                  />
-                </svg>
-              )}
-            </React.Fragment>
-          );
-        })}
-
-        {/* Hand-sketched stem link to all 7 bouquets finale */}
-        <svg viewBox="0 0 18 8" fill="none" aria-hidden="true" className="w-3.5 h-2 -mt-3 opacity-45">
-          <path d="M1 4.5 Q 9 6, 17 4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-        </svg>
         <button
           type="button"
-          onClick={() => handleNavigateTo('#finale')}
-          onMouseEnter={() => setCursorMode('interactive')}
-          onMouseLeave={() => setCursorMode('default')}
-          aria-label="Scroll down to all seven bouquets"
-          className="group -mt-3 inline-flex items-center gap-1 px-1.5 py-0.5 font-script text-base leading-none opacity-80 hover:opacity-100 transition-opacity duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9A7BC8] rounded-md"
-        >
-          <span>all 7</span>
-          <span aria-hidden="true" className="text-xs transition-transform duration-200 ease-in-out group-hover:translate-y-0.5">
-            ↓
-          </span>
-        </button>
-      </nav>
-
-      {/* Persistent Floating WhatsApp Button (Bottom-Left inside 72px bottom row) */}
-      <div
-        className={`fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-4 sm:left-6 z-30 transition-opacity duration-300 ease-in-out ${
-          hideFloatingChrome ? 'opacity-0 pointer-events-none' : 'opacity-100'
-        }`}
-      >
-        <a
-          href={buildWhatsAppLink()}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Order or chat on WhatsApp (+92 321 4258890)"
-          className="group inline-flex items-center gap-2 rounded-full bg-[#5B2A86] px-3.5 py-2 sm:px-4 sm:py-2.5 text-[#F7F0FC] border border-[#D5B8E4]/35 transition-[background-color,transform] duration-200 ease-in-out hover:bg-[#4A2070] active:scale-[0.98]"
+          onClick={() => openBouquetOrder(`bouquet-0${activeChapterIndex + 1}`)}
+          aria-label={`Order by Email (${SITE_CONFIG.brand.email})`}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#5B2A86] px-4 py-2.5 text-[#F7F0FC] border border-[#D5B8E4]/35 transition-[background-color,transform] duration-300 hover:bg-[#4A2070] active:scale-[0.98] touch-manipulation"
+          style={{ transitionTimingFunction: EASING.soft }}
         >
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
             className="h-4 w-4 text-[#E7D7F1]"
             aria-hidden="true"
           >
-            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5L2 22l5.156-1.344c1.469.797 3.125 1.219 4.875 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.938-.125-.453-.141-1.031-.328-1.766-.641-3.109-1.344-5.141-4.484-5.297-4.688-.156-.203-1.266-1.688-1.266-3.219s.797-2.281 1.078-2.594c.281-.313.609-.391.813-.391.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.016.547-.109.203-.156.344-.313.531-.156.188-.328.406-.469.547-.156.156-.313.328-.141.625.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.469.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.672-.156.266.094 1.703.813 1.984.953.281.141.469.219.547.344.078.125.078.734-.172 1.438z" />
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <path d="M3.5 6.5 L12 13 L20.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="font-mono-label text-[10px] sm:text-[11px]">
-            WHATSAPP
-          </span>
-        </a>
+          <span className="font-ui-label">Order by Email</span>
+        </button>
       </div>
 
-      {/* Persistent Rotating Scalloped Stamp (Bottom-Right inside 72px bottom row) */}
-      <div className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] right-3 sm:right-5 z-30">
-        <RotatingCornerStamp
-          scrollProgress={scrollProgress}
-          onClick={openCustomOrder}
-        />
+      {/* Bottom-right scalloped stamp button (hidden on phones) */}
+      <div
+        ref={fixedStampRef}
+        className="hidden sm:block fixed bottom-[max(10px,env(safe-area-inset-bottom))] right-5 z-30"
+      >
+        <RotatingCornerStamp onClick={openCustomOrder} />
       </div>
 
-      {/* Desktop Custom Cursor with hold-gated "SHAKE" label */}
+      {/* Single root background backdrop behind the canvas (updated in OKLab during glide) */}
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          background: `radial-gradient(circle at 60% 48%, ${BOUQUETS[0].palette.radialGlow} 0%, transparent 56%), linear-gradient(155deg, ${BOUQUETS[0].palette.bgFrom} 0%, ${BOUQUETS[0].palette.bgTo} 100%)`,
+        }}
+      />
+
+      {/* Root-mounted single falling-petals canvas (strictly behind bouquet & text, above background) */}
+      <canvas
+        ref={petalCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] h-[100dvh] w-full"
+        style={{ opacity: inVerticalSection ? 0 : 1 }}
+      />
+
+      {/* Ref-driven smooth doodle cursor (desktop fine-pointer only) */}
       <CustomCursor />
 
-      {/* WhatsApp Order Drawer */}
-      <OrderDrawer />
+      {/* Code-split Instagram DM Order Drawer */}
+      {orderTarget && <OrderDrawer />}
     </div>
   );
 }

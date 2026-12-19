@@ -1,161 +1,290 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useSceneStore } from '@/store/useSceneStore';
+import { createPortal } from 'react-dom';
+import { EASING } from '@/lib/motion';
 
 /**
- * Hand-drawn Everbloom doodle flower cursor (fine-pointer mouse devices only).
- * - Hidden over text, links, non-bouquet buttons, and form fields.
- * - Subtly tilts/sways with pointer velocity.
- * - On held bouquet hover, blooms open with a hand-lettered script "shake" label
- *   and sketchy underline (no circle ring or flat purple disc).
+ * Single authoritative Everbloom custom cursor.
+ * - Mounted in a portal on document.body (outside every transform/filter/will-change ancestor).
+ * - Layer 1: exact 7px dot (zero lag).
+ * - Layer 2: 30px flower trailing with lerp 0.22 + opposite-tone 1.5px outline for visibility.
+ * - Uses CSS variables --cursor-color and --cursor-outline updated per screen / glide.
+ * - Zero mix-blend-mode, backdrop-filter, blur, or elementFromPoint in rAF.
+ * - Disabled on touch / coarse-pointer devices.
  */
-export function CustomCursor() {
-  const cursorMode = useSceneStore((s) => s.cursorMode);
-  const chapterFloat = useSceneStore((s) => s.chapterFloat);
-  const activeChapterIndex = useSceneStore((s) => s.activeChapterIndex);
-  const verticalFade = useSceneStore((s) => s.verticalFade);
-
-  const [enabled, setEnabled] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [hiddenOverControl, setHiddenOverControl] = useState(false);
-
-  const glyphRef = useRef<HTMLDivElement>(null);
-  const target = useRef({ x: -100, y: -100 });
-  const pos = useRef({ x: -100, y: -100 });
-  const prevTarget = useRef({ x: -100, y: -100 });
-  const tiltRef = useRef(0);
+function CustomCursorInner() {
+  const [mounted, setMounted] = useState(false);
+  const dotRef = useRef<HTMLDivElement>(null);
+  const flowerOuterRef = useRef<HTMLDivElement>(null);
+  const flowerInnerRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!finePointer || reduced) return;
+    const canHoverFine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    const hasTouch = navigator.maxTouchPoints > 0;
+    if (!canHoverFine || (isCoarse && hasTouch)) return;
 
-    const enableRaf = requestAnimationFrame(() => {
-      setEnabled(true);
-    });
-    document.body.classList.add('has-custom-cursor');
-
-    const onMove = (e: PointerEvent) => {
-      target.current.x = e.clientX;
-      target.current.y = e.clientY;
-      setVisible(true);
-
-      const el = e.target as HTMLElement | null;
-      const overBouquet = Boolean(el?.closest('[data-bouquet-interactive="true"]'));
-      const overInteractiveOrText =
-        !overBouquet &&
-        Boolean(
-          el?.closest(
-            'a, button, input, textarea, select, label, p, h1, h2, h3, [role="dialog"]'
-          )
-        );
-      setHiddenOverControl(overInteractiveOrText);
-    };
-
-    const onLeave = () => setVisible(false);
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    document.addEventListener('mouseleave', onLeave);
-
-    let rafId = 0;
-    const animate = (now: number) => {
-      pos.current.x += (target.current.x - pos.current.x) * 0.22;
-      pos.current.y += (target.current.y - pos.current.y) * 0.22;
-
-      const vx = target.current.x - prevTarget.current.x;
-      prevTarget.current.x = target.current.x;
-      prevTarget.current.y = target.current.y;
-
-      // Subtle velocity tilt + gentle organic wobble
-      const desiredTilt = Math.max(-22, Math.min(22, vx * 1.15));
-      tiltRef.current += (desiredTilt - tiltRef.current) * 0.16;
-      const idleSway = Math.sin(now * 0.0028) * 5;
-
-      if (glyphRef.current) {
-        glyphRef.current.style.transform = `translate3d(${pos.current.x.toFixed(1)}px, ${pos.current.y.toFixed(1)}px, 0) translate(-40%, -40%) rotate(${(tiltRef.current + idleSway).toFixed(1)}deg)`;
-      }
-      rafId = requestAnimationFrame(animate);
-    };
-    rafId = requestAnimationFrame(animate);
-
-    return () => {
-      cancelAnimationFrame(enableRaf);
-      cancelAnimationFrame(rafId);
-      document.body.classList.remove('has-custom-cursor');
-      window.removeEventListener('pointermove', onMove);
-      document.removeEventListener('mouseleave', onLeave);
-    };
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
   }, []);
 
-  if (!enabled) return null;
+  useEffect(() => {
+    if (!mounted) return;
+    const dot = dotRef.current;
+    const flowerOuter = flowerOuterRef.current;
+    const flowerInner = flowerInnerRef.current;
+    const ring = ringRef.current;
+    if (!dot || !flowerOuter || !flowerInner || !ring) return;
 
-  const isChapterHeld =
-    verticalFade < 0.1 && Math.abs(chapterFloat - activeChapterIndex) < 0.12;
-  const isBouquet = cursorMode === 'bouquet' && isChapterHeld;
-  const showCursor = visible && !hiddenOverControl;
+    let tx = 0;
+    let ty = 0;
+    let fx = 0;
+    let fy = 0;
+    let hasPointer = false;
+    let isVisible = false;
+    let isHovering = false;
+    let isPressed = false;
+    let rafId = 0;
+    let running = false;
+    let lastMoveTs = 0;
 
-  return (
-    <div
-      className={`pointer-events-none fixed inset-0 z-[70] transition-opacity duration-200 ease-in-out ${
-        showCursor ? 'opacity-100' : 'opacity-0'
-      }`}
-      aria-hidden="true"
-    >
-      <div ref={glyphRef} className="fixed left-0 top-0 flex items-center gap-1.5">
-        {/* Hand-drawn Everbloom 5-petal doodle flower */}
-        <svg
-          viewBox="0 0 40 40"
-          fill="none"
-          className={`transition-[transform,width,height] duration-300 ease-in-out drop-shadow-[0_2px_6px_rgba(231,215,241,0.55)] ${
-            isBouquet ? 'h-9 w-9 rotate-45 scale-110' : 'h-6 w-6 rotate-0 scale-100'
-          }`}
-        >
-          <path
-            d="M20 7 C23.5 3.5, 29 7, 27 12.5 C33 13.5, 33 20.5, 27.5 21.5 C29.5 27.5, 23 31, 20 26 C17 31, 10.5 27.5, 12.5 21.5 C7 20.5, 7 13.5, 13 12.5 C11 7, 16.5 3.5, 20 7 Z"
-            fill={isBouquet ? '#D5B8E4' : '#E7D7F1'}
-            stroke="#5B2A86"
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-          />
-          <circle
-            cx="20"
-            cy="17.5"
-            r="2.6"
-            fill={isBouquet ? '#5B2A86' : '#9A7BC8'}
-            stroke="#5B2A86"
-            strokeWidth="1.4"
-          />
-        </svg>
+    const html = document.documentElement;
 
-        {/* Hand-lettered script cue with sketchy underline on held bouquet hover */}
+    // Failsafe: remove custom-cursor class if no pointermove arrives within 3s
+    const noMoveTimer = window.setTimeout(() => {
+      if (!hasPointer) {
+        html.classList.remove('has-custom-cursor');
+      }
+    }, 3000);
+
+    const applyVisibility = (show: boolean) => {
+      isVisible = show;
+      const op = show ? '1' : '0';
+      dot.style.opacity = op;
+      flowerOuter.style.opacity = op;
+    };
+
+    const applyInnerState = () => {
+      const scale = isPressed ? 0.85 : isHovering ? 1.5 : 1;
+      flowerInner.style.transform = `scale(${scale})`;
+      ring.style.opacity = isHovering ? '0.55' : '0';
+      ring.style.transform = isHovering ? 'scale(1.25)' : 'scale(0.85)';
+    };
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        running = false;
+        return;
+      }
+
+      const dx = tx - fx;
+      const dy = ty - fy;
+      fx += dx * 0.22;
+      fy += dy * 0.22;
+
+      flowerOuter.style.transform = `translate3d(${fx.toFixed(1)}px, ${fy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+
+      const settled = Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15;
+      const idleTooLong = now - lastMoveTs > 2000;
+      if (settled && idleTooLong) {
+        fx = tx;
+        fy = ty;
+        flowerOuter.style.transform = `translate3d(${fx.toFixed(1)}px, ${fy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        running = false;
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const ensureLoop = () => {
+      if (running || document.hidden) return;
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+
+      tx = e.clientX;
+      ty = e.clientY;
+      lastMoveTs = performance.now();
+
+      if (!hasPointer) {
+        hasPointer = true;
+        fx = tx;
+        fy = ty;
+        html.classList.add('has-custom-cursor');
+        flowerOuter.style.transform = `translate3d(${fx}px, ${fy}px, 0) translate(-50%, -50%)`;
+      }
+
+      // Layer 1 dot sits instantaneously on true hotspot
+      dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
+
+      if (!isVisible) applyVisibility(true);
+      ensureLoop();
+    };
+
+    const isInteractive = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(el?.closest('a, button, [role="button"], summary'));
+    };
+
+    const onPointerOver = (e: PointerEvent) => {
+      if (isInteractive(e.target)) {
+        isHovering = true;
+        applyInnerState();
+      }
+    };
+
+    const onPointerOut = (e: PointerEvent) => {
+      if (isInteractive(e.target) && !isInteractive(e.relatedTarget)) {
+        isHovering = false;
+        applyInnerState();
+      }
+    };
+
+    const onPointerDown = () => {
+      isPressed = true;
+      applyInnerState();
+    };
+
+    const onPointerUp = () => {
+      isPressed = false;
+      applyInnerState();
+    };
+
+    const onMouseLeave = () => {
+      applyVisibility(false);
+    };
+
+    const onWindowBlur = () => {
+      applyVisibility(false);
+      isPressed = false;
+      applyInnerState();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden && running) {
+        running = false;
+        cancelAnimationFrame(rafId);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerover', onPointerOver, { passive: true });
+    document.addEventListener('pointerout', onPointerOut, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    document.addEventListener('mouseleave', onMouseLeave);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearTimeout(noMoveTimer);
+      running = false;
+      cancelAnimationFrame(rafId);
+      html.classList.remove('has-custom-cursor');
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerover', onPointerOver);
+      document.removeEventListener('pointerout', onPointerOut);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('mouseleave', onMouseLeave);
+      window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [mounted]);
+
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <>
+      {/* Layer 2: 30px trailing flower (lerp 0.22) with opposite-tone 1.5px outline */}
+      <div
+        ref={flowerOuterRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '30px',
+          height: '30px',
+          zIndex: 2147483647,
+          pointerEvents: 'none',
+          opacity: 0,
+          transform: 'translate3d(-100px, -100px, 0) translate(-50%, -50%)',
+        }}
+      >
         <div
-          className={`flex flex-col items-start transition-[transform,opacity] duration-250 ease-in-out ${
-            isBouquet
-              ? 'opacity-100 translate-x-0 scale-100'
-              : 'opacity-0 -translate-x-1.5 scale-90'
-          }`}
+          ref={flowerInnerRef}
+          className="relative flex h-full w-full items-center justify-center"
+          style={{
+            transform: 'scale(1)',
+            transition: `transform 300ms ${EASING.soft}`,
+          }}
         >
           <span
-            className="font-script text-xl leading-none text-[#E7D7F1] drop-shadow-[0_1px_4px_rgba(42,17,64,0.85)]"
-            style={{ WebkitTextStroke: '0.4px #5B2A86' }}
-          >
-            shake
-          </span>
+            ref={ringRef}
+            className="pointer-events-none absolute inset-[-5px] rounded-full border"
+            style={{
+              borderColor: 'var(--cursor-color)',
+              opacity: 0,
+              transform: 'scale(0.85)',
+              transition: `transform 300ms ${EASING.soft}, opacity 300ms ${EASING.soft}`,
+            }}
+          />
           <svg
-            viewBox="0 0 56 10"
+            viewBox="0 0 36 36"
+            className="h-[30px] w-[30px]"
             fill="none"
-            className="w-11 h-2 -mt-0.5 drop-shadow-[0_1px_2px_rgba(42,17,64,0.6)]"
+            aria-hidden="true"
           >
             <path
-              d="M2 6 Q 16 2, 28 5.5 T 54 4"
-              stroke="#D5B8E4"
-              strokeWidth="2"
-              strokeLinecap="round"
+              d="M18 6 C21.2 2.8, 26.2 6.2, 24.4 11.2 C29.8 12.2, 29.8 18.6, 24.8 19.6 C26.6 25, 20.8 28.2, 18 23.8 C15.2 28.2, 9.4 25, 11.2 19.6 C6.2 18.6, 6.2 12.2, 11.6 11.2 C9.8 6.2, 14.8 2.8, 18 6 Z"
+              style={{
+                fill: 'var(--cursor-color)',
+                stroke: 'var(--cursor-outline)',
+                strokeWidth: 1.5,
+                strokeLinejoin: 'round',
+              }}
+            />
+            <circle
+              cx="18"
+              cy="15.8"
+              r="2.4"
+              style={{
+                fill: 'var(--cursor-outline)',
+              }}
             />
           </svg>
         </div>
       </div>
-    </div>
+
+      {/* Layer 1: Exact 7px hotspot dot (zero lag) */}
+      <div
+        ref={dotRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '7px',
+          height: '7px',
+          borderRadius: '9999px',
+          zIndex: 2147483647,
+          pointerEvents: 'none',
+          opacity: 0,
+          backgroundColor: 'var(--cursor-color)',
+          border: '1px solid var(--cursor-outline)',
+          transform: 'translate3d(-100px, -100px, 0) translate(-50%, -50%)',
+        }}
+      />
+    </>,
+    document.body
   );
 }
+
+export const CustomCursor = React.memo(CustomCursorInner);

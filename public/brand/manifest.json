@@ -10,15 +10,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRiACAABXRUJQVlA4WAoAAAAQAAAAFwAAIAAAQUxQSBUBAAARf6CgbRs2NgC37U5EhMUQTQCDeDjgaPuftpFzAkEOwNlT3Lk7d2VYPRU2ppWrjgwrtzO3BwgewKATWP/nsf7yGSL6r8ht24YdWT31GYQQmh3c6nCIWaxl6vB1nKPTNX1Vq+8W40C7Np5roXofSMXc70ADNBbyjGT2AwAAJUcEKT9q5G+n5HR9IhC+dzoTFcDrf5y7nqWx27fmW9Tf4mUACeE5sv0vXtmXkn3rVW3FedH1hENTtjvZNRz+xjmhODTRZ+HwPsYJMSECJU2Mw74PareAUDcm2y0eNE77OLLqw//iiDAy+xHcjw6jQfYhUmftLXmj/KHVXjqbSyAos62Y16it1bIlcx4koGvVxkLKMvn1N24QAFZQOCDkAAAAcAYAnQEqGAAhAD65Sp1KpyQiobVYDADgFwlmAJ0zGAJbt2O6WEcdWoxzzRz+h84Lvfr/gMWj0lUZVOwAAP68TxxEEJ6m/RydYEafuTXnfxMShgaB69Fmd67p+G56Q8xWR+H/26D03H+Ya1+OprCh++16aMlBoC+J4rQOJJ9//XAN+Euq8TmdLkFebYhl7EQJLzy2OClPXKg7voeGAsIUAh+G+/nPf4Kyz6wvadF8A8XE+3xwTiY5x6oGtTtav2404J5o4vuzkfU5cU/rHdPZHbnz2ZMzq4Y779VcMl6+eV6V/wAA",
     "avif": {
       "480": "/brand/bouquets/bouquet-01-480.avif",
-      "800": "/brand/bouquets/bouquet-01-800.avif",
-      "1200": "/brand/bouquets/bouquet-01-1200.avif",
-      "1600": "/brand/bouquets/bouquet-01-1600.avif"
+      "768": "/brand/bouquets/bouquet-01-768.avif",
+      "1280": "/brand/bouquets/bouquet-01-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-01-480.webp",
-      "800": "/brand/bouquets/bouquet-01-800.webp",
-      "1200": "/brand/bouquets/bouquet-01-1200.webp",
-      "1600": "/brand/bouquets/bouquet-01-1600.webp"
+      "768": "/brand/bouquets/bouquet-01-768.webp",
+      "1280": "/brand/bouquets/bouquet-01-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-01-webgl.png"
   },
@@ -33,15 +31,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRsgBAABXRUJQVlA4WAoAAAAQAAAAFwAAFgAAQUxQSN0AAAARf6CgbRsWD8D3IiJif3k5LAu4tW2rjd7vQFSAOWfHDA1AzhBzyhTaQzlTyjMFYAGG7wYEFeiLVUNE/ycAqPjLQ77SDdMIqEB5+3dxe18MMuAo3/Di3wEvq17k2OyIIinS50UGOS4FxYj/mozzUjZRpBUXfyYWj5H21kL5b7wIiuVx+U2s8OJmT8ykx0L5hicG6W/gcZZfeANe5Flwll8FRZEe00kGKH97pyjHltvFAFDxZ6LgHE0jAHBcysp/FIGRWsvKlw9sPNl69FoMebzkLEpvH0XGDGKTvhcBAABWUDggxAAAAFAFAJ0BKhgAFwA+uVCcSqclIqGwDADgFwlkALUQgKYrIg8ODCvZHdeIFz1naog81l8+gAD+xBplsWe2aP52Q+HORSRtaPtgy5zSQMFnrqhy0Pjelf3SSyWsewbW/cPkDt+6M6eoEHnvty7dFHbnfJAy+lfo/5lwwsXf/T2NjDwaz62H/0yFu+UHvi/0DIdWHWHJ0sbWL93Xdq50guGvzUXUThCq+v2GDiZ+Avmis4junhHYVSGKz570BH8vChvdnKYAAAA=",
     "avif": {
       "480": "/brand/bouquets/bouquet-02-480.avif",
-      "800": "/brand/bouquets/bouquet-02-800.avif",
-      "1200": "/brand/bouquets/bouquet-02-1200.avif",
-      "1600": "/brand/bouquets/bouquet-02-1600.avif"
+      "768": "/brand/bouquets/bouquet-02-768.avif",
+      "1280": "/brand/bouquets/bouquet-02-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-02-480.webp",
-      "800": "/brand/bouquets/bouquet-02-800.webp",
-      "1200": "/brand/bouquets/bouquet-02-1200.webp",
-      "1600": "/brand/bouquets/bouquet-02-1600.webp"
+      "768": "/brand/bouquets/bouquet-02-768.webp",
+      "1280": "/brand/bouquets/bouquet-02-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-02-webgl.png"
   },
@@ -56,15 +52,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRuYBAABXRUJQVlA4WAoAAAAQAAAAFwAAGgAAQUxQSOQAAAARf6CgbRs2NAB9exER1dfKpNPzMwDUatuWN++fCb7zgw97HIDBcmIZLCe13Gqu51aHfXmAHxegCfoHv2+GiP5PALLZfZneIOanKbBleic3s/ndIGYBz/X8W5QkaTFiIPih6fpqZehvcTrFr/b/XbjaAsZYJh5UzOov+WkSFAUCpUV08UVy8KgSjCpfJkZuecb/+4xlAR2K5o7+Owqg1FTUVyvj9zxAg63yJJor+SJAAyBbZqIZywQNu7YjVb5wUXtQiV8WaNgf/Hx3UxjP+I0DrPXhnsWhy3OG4HBIUm5YcJDK7QFWUDgg3AAAADAGAJ0BKhgAGwA+wVymTqelI6IoCADwGAlsAMEVQAqO7MA/WYOxFUhCcgNxv6wJXC2YLIBPxsj++GAA/t8P1DHMWJi7oxohtYrpC/4l25YS0sDK5XwDSWcuFcJWCnRp1p8yGauRXH3KPGUsjx1quDdFNnqu//o88kaWmy+MTfADV23xQiv+1TmHxUsfrHkhWRM+tl9nE+4/Hxf4aigh93/+UFd8Ln6tC78pH/5r32M1pEai+wO3mju27xMufu+DoQacFdPADfb+Ml19GJGY/85nDO4zaJworId5EAA=",
     "avif": {
       "480": "/brand/bouquets/bouquet-03-480.avif",
-      "800": "/brand/bouquets/bouquet-03-800.avif",
-      "1200": "/brand/bouquets/bouquet-03-1200.avif",
-      "1600": "/brand/bouquets/bouquet-03-1600.avif"
+      "768": "/brand/bouquets/bouquet-03-768.avif",
+      "1280": "/brand/bouquets/bouquet-03-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-03-480.webp",
-      "800": "/brand/bouquets/bouquet-03-800.webp",
-      "1200": "/brand/bouquets/bouquet-03-1200.webp",
-      "1600": "/brand/bouquets/bouquet-03-1600.webp"
+      "768": "/brand/bouquets/bouquet-03-768.webp",
+      "1280": "/brand/bouquets/bouquet-03-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-03-webgl.png"
   },
@@ -79,15 +73,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRjACAABXRUJQVlA4WAoAAAAQAAAAFwAAJAAAQUxQSBgBAAARf6CgbRs2VABnfxERqM6JrogZ/xBws2079jzfP8GnAX73SNI7qY3SKo3SKq3SaI3a6T8PwAn8vs+XjBDRf0Vu2zbMaXU+AzJZjsuW61dG8gzbNtTYPji9/3TdnMrsXB1ePn2ptr4gtH5ommY7TuCeFJYUP6DjreXcDhB97NHDjM3zJAtLFvbb0yr7yGtN6R5xt8T0jo06Yzzbr6BOCwO173R6WwTInNl0RwBgJ0y6kwKAVskneonSnUf9AsEuWXHnZ14g+uQ4v5kTY9SmxnynQKTvYmNVPOXUiwkMwW7bgb4gQIJNEfEC/RjZ+dOWCP8YWbTIl9AmkpmBMU6Dvoi7ICCyo2O1F8/fYyjJDExf9CBstjzVzAAAVlA4IPIAAABQBgCdASoYACUAPr1MnkqnJCKhsAqo4BeJYwCsM4ClqBWiU9SGr8/HhGtGE1/KjO4jUZtZH9suM3PTIAD8xros/2L6/DqD8iHWXtvrVqAoA7wy746eEPITupgrMxjUYUqz1FyOFYo8VE2aj3g5lnWUqmBrrjYAwsYIxXymaWQeuALhbKRf4ljvnMGdLSqxPze5nAohxz2suGpWMQDM+TKsAFZmD9upubta9+6v6uFGfQHUjmMGHL5NtSUvSDXzkjKXoGhomRFV3ZpOT834rcX7NaWDpw+QRfxrbCkhwoNdCDEXxRLfPlqA2vrAM1CBmNeYAA==",
     "avif": {
       "480": "/brand/bouquets/bouquet-04-480.avif",
-      "800": "/brand/bouquets/bouquet-04-800.avif",
-      "1200": "/brand/bouquets/bouquet-04-1200.avif",
-      "1600": "/brand/bouquets/bouquet-04-1600.avif"
+      "768": "/brand/bouquets/bouquet-04-768.avif",
+      "1280": "/brand/bouquets/bouquet-04-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-04-480.webp",
-      "800": "/brand/bouquets/bouquet-04-800.webp",
-      "1200": "/brand/bouquets/bouquet-04-1200.webp",
-      "1600": "/brand/bouquets/bouquet-04-1600.webp"
+      "768": "/brand/bouquets/bouquet-04-768.webp",
+      "1280": "/brand/bouquets/bouquet-04-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-04-webgl.png"
   },
@@ -102,15 +94,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRjICAABXRUJQVlA4WAoAAAAQAAAAFwAAIAAAQUxQSA0BAAARf6AgbQMWTsFfRATovM5U5yWgWNumuvnuXQFlA+w5mhNdrubWMlgGy63n6nA0x3MWQLOCzl+YyRoi+j8BALSlfQfEmuf2I6GKrNuV7qFDYJ1Oj9hXQgWgR+46nHqHDgWInLY5EftKGMBuZURE1LvyG8iM6D8rHPiUNhfQOJ9UKxLqbaplGTsySxNcO9Iy+gq8fMsayeOhrL+5NZjgaKrMJb1D981QUljQpstcwK4dsJ4MBY1FA9pSS1AMKkCozP99OQGEUiMiYgL3SZuIxp8BBdCWWpyo/phQBUTseS3+73hI1Nv02RVJI2noALStAVExqOD/VJNT0QWhO9XtPjtF1pPs+4FFpE3vrcYMAABWUDgg/gAAABAHAJ0BKhgAIQA+tVCZSqclIiG1WAwA4BaJQBgBoOwVoV1nLcI+J/76Sd5zgBzZn+Ag+TFPzvgR+pyofyjm3WAAAM3xPfXj6T1Rnz/bWF1rZrSEyo2HnHXY6mb0soml3djH/jqF8Aecgn22OV2SUvvmOdzWib/N/fnJ1IWi9qvrnun3CiXvqBprFiGoiFL0UNticElyO85Xb4d3iR1+w5O4AeeRB9zczQ1i/RC2qWpd+c1V1BfA8Xk5h2w75QtxIMZy1HrYjKRQTSy7IvAf5R3ICXrG1Yf8POyRQgmkbYlcRrvVihDW24sozvsJbWVE6zdc/+gIayQYK0QM5gAA",
     "avif": {
       "480": "/brand/bouquets/bouquet-05-480.avif",
-      "800": "/brand/bouquets/bouquet-05-800.avif",
-      "1200": "/brand/bouquets/bouquet-05-1200.avif",
-      "1600": "/brand/bouquets/bouquet-05-1600.avif"
+      "768": "/brand/bouquets/bouquet-05-768.avif",
+      "1280": "/brand/bouquets/bouquet-05-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-05-480.webp",
-      "800": "/brand/bouquets/bouquet-05-800.webp",
-      "1200": "/brand/bouquets/bouquet-05-1200.webp",
-      "1600": "/brand/bouquets/bouquet-05-1600.webp"
+      "768": "/brand/bouquets/bouquet-05-768.webp",
+      "1280": "/brand/bouquets/bouquet-05-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-05-webgl.png"
   },
@@ -125,15 +115,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRjoCAABXRUJQVlA4WAoAAAAQAAAAFwAAHQAAQUxQSAEBAAARf6AgbQMWTsFfRATSnLwT7ybgaPunOPltTrDCAWIX8KTFoXWo42lxaB1qhz7a4338ADZ7ATtBZm0mZ4jo/wQA4mZYAFfMJiWe/2o3JHMiT3eFhCwBEAOLld9GKR4SgEj2+Gs8aZ4mZCBbq3d1a/BejMt4Hk90apn9xllC+JxaXjL5K4WeWJZlNFcvNY5Fzh9nUB8qUx4pfc4wSF9pM6Q22pS3FnjUOGRf3GhThvm/h8CjxiAPCYiZNrUsizRXZSDypFmW+V9UBEA8GFnW4DwsgGV+JCV4LkdULStgHAwpWfexNtpULbMw36LmhcJa+NLJwxxr/rn7V1JYgezL3YoMAABWUDggEgEAABAGAJ0BKhgAHgA+wVSjTCekoyIwGAgA8BgJbAB3r85nvIpEWBh5/TMdEuNI15GLUs5t0oN3A3UdAAD+6t154fagtxSCNYPYQHikrtmrPkzgTJLovFQBLPCD/8dbpwcN+cDnf6+aufLk0CgvIP8fvTn0vF3jotS6lFn1p6t8U3COCvvolIlSwyN/lERffZZ5MZt2Z/JaT0P7+eyG/a7HW6/8r/jAt/6yRWgsKuI4++rtskRSopkwHsbmWofP7H61bL02QzmXFSreP+7EV6DKoskMnl54QArVYNVIOefDz3MRFzb6XhoV4znYZJVf/VCdTllvcGnBv91+xYJ+If5v8uEz043H+Rr06RtdgX8Uh2uxoAA=",
     "avif": {
       "480": "/brand/bouquets/bouquet-06-480.avif",
-      "800": "/brand/bouquets/bouquet-06-800.avif",
-      "1200": "/brand/bouquets/bouquet-06-1200.avif",
-      "1600": "/brand/bouquets/bouquet-06-1600.avif"
+      "768": "/brand/bouquets/bouquet-06-768.avif",
+      "1280": "/brand/bouquets/bouquet-06-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-06-480.webp",
-      "800": "/brand/bouquets/bouquet-06-800.webp",
-      "1200": "/brand/bouquets/bouquet-06-1200.webp",
-      "1600": "/brand/bouquets/bouquet-06-1600.webp"
+      "768": "/brand/bouquets/bouquet-06-768.webp",
+      "1280": "/brand/bouquets/bouquet-06-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-06-webgl.png"
   },
@@ -148,15 +136,13 @@
     "blurDataURL": "data:image/webp;base64,UklGRgACAABXRUJQVlA4WAoAAAAQAAAAFwAAIQAAQUxQSAwBAAARf6CgbRsWj8B1IyJq4NJx3AGKrW2Lm2+ygqEF8Piwh4JmkGnKksEyWG41t5pbzV1A0A+uIPh/36whov8M3LZtxO7d3v0ClHh2wuQAhejSzumIrqFK3/Nv+XxySBc5gHzR9//vzqaSEeDnnWYz8Cv3MxKoh26TBf/ChMxTA2l+9IibJaK2Zlx5TSx4H+m0Saief4UI7p/D7D/WqdrsZZixUKOHLvXfu1BqEA9Whk4MDmRlw6V7yfx8iYzsmTwZCO6nDXXz20PWE6K6eOIicyKo2UIRvzYCvJD5ZAPVDgD1yGVGGX7eQS/nmLzNXp7CHPRyYMaZdYnAe6G/WmyQmQDRq7L/nsaUwnPlwQIAVlA4IM4AAACwBgCdASoYACIAPrlSnkqnJSKhtVgIAOAXCWcA0B9+xstxv7D3xkpG9ISUgjIYzmpbP9Zxv4DZtxHytj5V0AD+6PmMnnjarnwhYy39Ro4ZV/G6yAwWDWoHnyRxA1FgKiYiaI//9m74G3o8K/llzvvy23MH/MPIY930pwnEV6AJnY2h1yUYJ5zENmD7YQJtpqtwJg0BpOc/aB6Q3Kd0dKr8UvtpqB64C7Jgc0kDq/3+L3diIbYJe4yVi+LlBgvg7mw2a8CKHkefjfvYukAAAA==",
     "avif": {
       "480": "/brand/bouquets/bouquet-07-480.avif",
-      "800": "/brand/bouquets/bouquet-07-800.avif",
-      "1200": "/brand/bouquets/bouquet-07-1200.avif",
-      "1600": "/brand/bouquets/bouquet-07-1600.avif"
+      "768": "/brand/bouquets/bouquet-07-768.avif",
+      "1280": "/brand/bouquets/bouquet-07-1280.avif"
     },
     "webp": {
       "480": "/brand/bouquets/bouquet-07-480.webp",
-      "800": "/brand/bouquets/bouquet-07-800.webp",
-      "1200": "/brand/bouquets/bouquet-07-1200.webp",
-      "1600": "/brand/bouquets/bouquet-07-1600.webp"
+      "768": "/brand/bouquets/bouquet-07-768.webp",
+      "1280": "/brand/bouquets/bouquet-07-1280.webp"
     },
     "webglTexture": "/brand/bouquets/bouquet-07-webgl.png"
   }

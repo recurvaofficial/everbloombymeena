@@ -16,11 +16,10 @@ interface BouquetPictureProps {
 }
 
 /**
- * Renders a truly transparent AVIF/WebP bouquet cutout.
- * Only displays the 24px blur placeholder while loading, then removes it completely
- * so no soft rectangular box ever appears behind the transparent bouquet.
+ * Renders a truly transparent AVIF/WebP bouquet cutout using 640w / 960w / 1280w srcset.
+ * Shows the 24px blur placeholder only while loading, then removes it completely.
  */
-export function BouquetPicture({
+function BouquetPictureInner({
   bouquetId,
   alt,
   sizes,
@@ -45,16 +44,14 @@ export function BouquetPicture({
 
   const avifSrcSet = [
     `${entry.avif['480']} 480w`,
-    `${entry.avif['800']} 800w`,
-    `${entry.avif['1200']} 1200w`,
-    `${entry.avif['1600']} 1600w`,
+    `${entry.avif['768']} 768w`,
+    `${entry.avif['1280']} 1280w`,
   ].join(', ');
 
   const webpSrcSet = [
     `${entry.webp['480']} 480w`,
-    `${entry.webp['800']} 800w`,
-    `${entry.webp['1200']} 1200w`,
-    `${entry.webp['1600']} 1600w`,
+    `${entry.webp['768']} 768w`,
+    `${entry.webp['1280']} 1280w`,
   ].join(', ');
 
   return (
@@ -63,12 +60,12 @@ export function BouquetPicture({
       <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
       <img
         ref={imgRef}
-        src={entry.webp['800']}
+        src={entry.webp['768']}
         alt={alt}
         width={entry.width}
         height={entry.height}
         loading={priority ? 'eager' : 'lazy'}
-        decoding={priority ? 'sync' : 'async'}
+        decoding="async"
         fetchPriority={priority ? 'high' : 'auto'}
         draggable={draggable}
         onLoad={() => setLoaded(true)}
@@ -87,3 +84,5 @@ export function BouquetPicture({
     </picture>
   );
 }
+
+export const BouquetPicture = React.memo(BouquetPictureInner);

@@ -1,0 +1,204 @@
+/* ==========================================================================
+   Everbloom Typography System — ONE Font: Plus Jakarta Sans (300-800)
+   NO italics, NO script, NO decorative families anywhere outside the wordmark.
+   Exception: .brand-wordmark / .brand-wordmark-sig (original Fraunces + Caveat)
+   ========================================================================== */
+
+:root {
+  --font-site: var(--font-sans-main), ui-sans-serif, system-ui, sans-serif;
+  --page-max-width: 1280px;
+}
+
+.brand-wordmark {
+  font-family: var(--font-wordmark), Georgia, serif !important;
+  font-variation-settings: "SOFT" 100;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.brand-wordmark-sig {
+  font-family: var(--font-wordmark-sig), cursive !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.t-display {
+  font-family: var(--font-site);
+  font-size: clamp(2.1rem, 5vw, 4.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.t-accent {
+  font-family: var(--font-site);
+  font-size: 0.9em;
+  font-weight: 300;
+  font-style: normal;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  margin-top: -0.05em;
+  text-transform: lowercase;
+}
+
+.t-accent-inline {
+  font-family: var(--font-site);
+  font-size: 1em;
+  font-weight: 300;
+  font-style: normal;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-transform: lowercase;
+}
+
+.t-title {
+  font-family: var(--font-site);
+  font-size: clamp(1.7rem, 3.6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.t-price {
+  font-family: var(--font-site);
+  font-size: clamp(1.375rem, 1.8vw, 1.625rem);
+  font-weight: 700;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.1;
+}
+
+.t-card-title {
+  font-family: var(--font-site);
+  font-size: 14px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.t-card-price {
+  font-family: var(--font-site);
+  font-size: 13px;
+  font-weight: 600;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.2;
+}
+
+.t-ghost {
+  font-family: var(--font-site);
+  font-weight: 300;
+  font-style: normal;
+  opacity: 0.07;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.t-label {
+  font-family: var(--font-site);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .t-label {
+    font-size: 12px;
+  }
+}
+
+.t-body {
+  font-family: var(--font-site);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+@media (min-width: 768px) {
+  .t-body {
+    font-size: 16px;
+  }
+}
+
+.t-detail-value {
+  font-family: var(--font-site);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.t-card {
+  font-family: var(--font-site);
+  font-size: 15px;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+@media (min-width: 768px) {
+  .t-card {
+    font-size: 16px;
+  }
+}
+
+.t-button {
+  font-family: var(--font-site);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.t-nav {
+  font-family: var(--font-site);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Legacy aliases mapped strictly to Plus Jakarta Sans (no italics, no script) */
+.font-display {
+  font-family: var(--font-site);
+  font-weight: 800;
+  font-style: normal;
+}
+
+.font-script {
+  font-family: var(--font-site);
+  font-weight: 300;
+  font-style: normal;
+}
+
+.font-ui-label {
+  font-family: var(--font-site);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .font-ui-label {
+    font-size: 12px;
+  }
+}
+
+.font-card-quote {
+  font-family: var(--font-site);
+  font-weight: 500;
+  font-style: normal;
+}
